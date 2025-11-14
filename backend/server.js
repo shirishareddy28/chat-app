@@ -9,13 +9,17 @@ app.use(cors());
 const server = http.createServer(app);
 
 const io = new Server(server, {
-    cors: { origin: "*" },
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    },
 });
 
 io.on("connection", (socket) => {
     console.log("User connected:", socket.id);
 
     socket.on("sendMessage", (data) => {
+        // Broadcast to everyone
         io.emit("receiveMessage", data);
     });
 
@@ -25,5 +29,5 @@ io.on("connection", (socket) => {
 });
 
 server.listen(5000, () => {
-    console.log("Server running on port 5000");
+    console.log("Chat server running on port 5000");
 });
