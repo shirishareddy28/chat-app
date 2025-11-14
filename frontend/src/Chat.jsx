@@ -1,48 +1,96 @@
-import React, { useState, useEffect } from "react";
-import { io } from "socket.io-client";
+import React, { useEffect, useState } from "react";
+import io from "socket.io-client";
 
 const socket = io("http://localhost:5000");
 
 function Chat() {
+  const [username, setUsername] = useState("");
+  const [isRegistered, setIsRegistered] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [statusUpdates, setStatusUpdates] = useState([]);
 
   useEffect(() => {
-    socket.on("receiveMessage", (data) => {
+    socket.on("message", (data) => {
       setMessages((prev) => [...prev, data]);
+    });
+
+    socket.on("onlineUsers", (users) => {
+      setOnlineUsers(users);
+    });
+
+    socket.on("userStatus", (data) => {
+      setStatusUpdates((prev) => [...prev, data]);
     });
   }, []);
 
-  const sendMessage = () => {
-    if (message.trim() === "") return;
+  const registerUser = () => {
+    if (username.trim()) {
+      socket.emit("registerUser", username);
+      setIsRegistered(true);
+    }
+  };
 
-    socket.emit("sendMessage", message);
-    setMessage("");
+  const sendMessage = () => {
+    if (message.trim()) {
+      const msgData = {
+        username,
+        message,
+        time: new Date().toLocaleTimeString(),
+      };
+      socket.emit("message", msgData);
+      setMessage("");
+    }
   };
 
   return (
-    <div style={{ width: "400px", margin: "30px auto" }}>
-      <h2>Chat App 🚀</h2>
+    <div className="chat-container">
+      {!isRegistered ? (
+        <div>
+          <input
+            type="text"
+            placeholder="Enter your name"
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <button onClick={registerUser}>Join Chat</button>
+        </div>
+      ) : (
+        <div className="chat-box">
+          <div className="online-users">
+            <h3>Online Users</h3>
+            {onlineUsers.map((user, index) => (
+              <div key={index} className="user-item">
+                <span className="status-dot"></span>
+                {user}
+              </div>
+            ))}
+          </div>
 
-      <div style={{
-        border: "1px solid #ccc",
-        padding: "10px",
-        height: "300px",
-        overflowY: "auto",
-        marginBottom: "10px"
-      }}>
-        {messages.map((msg, i) => (
-          <p key={i}>{msg}</p>
-        ))}
-      </div>
+          <div className="messages">
+            {messages.map((msg, index) => (
+              <p key={index}>
+                <b>{msg.username}</b>: {msg.message} <span>({msg.time})</span>
+              </p>
+            ))}
 
-      <input
-        style={{ width: "70%" }}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        placeholder="Type your message..."
-      />
-      <button onClick={sendMessage}>Send</button>
+            {statusUpdates.map((s, index) => (
+              <p key={index} style={{ color: s.status === "online" ? "green" : "red" }}>
+                {s.username} is {s.status}
+              </p>
+            ))}
+          </div>
+
+          <input
+            type="text"
+            placeholder="Type..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+
+          <button onClick={sendMessage}>Send</button>
+        </div>
+      )}
     </div>
   );
 }
